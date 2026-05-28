@@ -323,12 +323,7 @@ Library/PackageCache/com.unity.burst@f7a407abf4d5/Unity.Burst.CodeGen/
  Unity.Burst.Cecil.Pdb.dll
  Unity.Burst.Cecil.Rocks.dll
 Library/PackageCache/com.unity.ext.nunit@031a54704bff/net40/unity-custom/nunit.framework.dll
-Temp/bin/Debug/
- Unity.Burst.dll
- UnityEditor.TestRunner.dll
- UnityEditor.UI.dll
- UnityEngine.TestRunner.dll
- UnityEngine.UI.dll
+Temp/bin/Debug/Unity.Burst.dll
 
 [analyzerReferences]
 ../../Gamedev/Data/6000.0.56f1/Editor/Data/Tools/Unity.SourceGenerators/

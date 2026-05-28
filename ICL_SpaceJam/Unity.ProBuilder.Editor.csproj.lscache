@@ -516,8 +516,6 @@ Temp/bin/Debug/
  Unity.ProBuilder.AssetIdRemapUtility.dll
  Unity.ProBuilder.Csg.dll
  Unity.ProBuilder.dll
- Unity.ProBuilder.KdTree.dll
- Unity.ProBuilder.Poly2Tri.dll
  Unity.ProBuilder.Stl.dll
  Unity.Settings.Editor.dll
  UnityEditor.TestRunner.dll

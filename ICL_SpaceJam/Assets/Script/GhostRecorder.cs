@@ -6,6 +6,7 @@ using System.Collections.Generic;
 public class GhostRecorder : MonoBehaviour
 {
     [SerializeField] private float recordInterval = 0.05f;
+    [SerializeField] private PlayerMovement playerMovement; 
     // 0.05 = 20 snapshot per detik, cukup halus untuk interpolasi
 
     public List<GhostFrame> RecordedFrames { get; private set; } = new();
@@ -29,20 +30,21 @@ public class GhostRecorder : MonoBehaviour
             StopCoroutine(_recordCoroutine);
     }
 
-    private IEnumerator RecordLoop()
+   private IEnumerator RecordLoop()
+{
+    var interval = new WaitForSeconds(recordInterval);
+
+    while (_isRecording)
     {
-        var interval = new WaitForSeconds(recordInterval);
-
-        while (_isRecording)
+        RecordedFrames.Add(new GhostFrame
         {
-            RecordedFrames.Add(new GhostFrame
-            {
-                position  = transform.position,
-                rotation  = transform.rotation,
-                timestamp = Time.time - _recordStartTime
-            });
+            position    = transform.position,
+            rotation    = transform.rotation,
+            timestamp   = Time.time - _recordStartTime,
+            spriteState = playerMovement.CurrentSpriteState // ← tambah ini
+        });
 
-            yield return interval;
-        }
+        yield return interval;
     }
+}
 }

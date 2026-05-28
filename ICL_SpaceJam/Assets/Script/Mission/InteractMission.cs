@@ -2,13 +2,16 @@
 using UnityEngine;
 using System;
 using System.Collections;
+using UnityEngine.Experimental.GlobalIllumination;
 
 public class InteractMission : MonoBehaviour, IMission
 {
     [SerializeField] private string missionName  = "Ambil sapu";
     [SerializeField] private string interactKey  = "E";
     [SerializeField] private float  interactRange = 2f;
-    [SerializeField] private GameObject UI;
+   
+
+    [SerializeField] private GameObject Partikel;
 
     [Header("Pengaturan Jeda")]
     [SerializeField] private float interactDuration = 1f; // Waktu jeda interaksi
@@ -16,12 +19,15 @@ public class InteractMission : MonoBehaviour, IMission
     public string MissionName => missionName;
     public bool IsCompleted { get; private set; }
     public event Action<IMission> OnCompleted;
+    
     public static event Action<bool> OnPlayerFreezeStateChanged;
 
     private bool _isActive;
     private bool _playerNearby;
     private bool _isInteracting;
     private Transform _playerTransform;
+  
+ 
 
     public void Activate()
     {
@@ -48,10 +54,26 @@ public class InteractMission : MonoBehaviour, IMission
         float dist = Vector3.Distance(transform.position, _playerTransform.position);
         _playerNearby = dist <= interactRange;
 
+        
+
         // Kalau player dekat dan tekan tombol interaksi
         if (_playerNearby && Input.GetKeyDown(KeyCode.E))
-        {
+        { 
+            var playerMovement = _playerTransform?.GetComponentInParent<PlayerMovement>();
+            Debug.Log($"[Interact] PlayerMovement ditemukan: {playerMovement != null}");
+            
+            playerMovement?.PlayActionAnimation();
+            AudioManager.Instance.Play(AudioManager.SFXType.Interact);
             StartCoroutine(ProcessInteraction());
+            if (Partikel != null)
+    {
+        var particle = Instantiate(
+            Partikel,
+            transform.position+ Vector3.up * 1f,
+            Quaternion.identity
+        );
+        particle.GetComponent<ParticleSystem>().Play();
+    }
         }
     }
 
@@ -60,7 +82,7 @@ public class InteractMission : MonoBehaviour, IMission
     {
         if (other.CompareTag("Player"))
             _playerTransform = other.transform;
-            UI.SetActive(true);
+            
     }
 
     private void OnTriggerExit(Collider other)
@@ -69,31 +91,25 @@ public class InteractMission : MonoBehaviour, IMission
         {
             _playerTransform = null;
             _playerNearby = false;
-            UI.SetActive(false);
+            
         }
     }
 
-    private IEnumerator ProcessInteraction()
-    {
-        // 1. Kunci status agar tidak bisa spam tombol E
-        _isInteracting = true;
+   private IEnumerator ProcessInteraction()
+{
+    _isInteracting = true;
 
-        // 2. Kirim sinyal ke Player untuk BERHENTI (Freeze = true)
-        OnPlayerFreezeStateChanged?.Invoke(true);
+    // Freeze langsung — tapi PlayIdleAnimation tidak dipanggil
+    // karena _isDoingAction = true di PlayerMovement
+    OnPlayerFreezeStateChanged?.Invoke(true);
 
-        // (Opsional) Di sini kamu bisa memicu animasi karakter memungut barang 
-        // menggunakan LeanTween atau Animator.
+    yield return new WaitForSeconds(interactDuration);
 
-        // 3. Tunggu selama 1 detik (atau sesuai interactDuration)
-        yield return new WaitForSeconds(interactDuration);
+    OnPlayerFreezeStateChanged?.Invoke(false);
 
-        // 4. Kirim sinyal ke Player untuk BERGERAK KEMBALI (Freeze = false)
-        OnPlayerFreezeStateChanged?.Invoke(false);
-
-        // 5. Selesaikan misi
-        IsCompleted = true;
-        UI.SetActive(false);
-        gameObject.SetActive(false);
-        OnCompleted?.Invoke(this);
-    }
+    IsCompleted = true;
+   
+    gameObject.SetActive(false);
+    OnCompleted?.Invoke(this);
+}
 }

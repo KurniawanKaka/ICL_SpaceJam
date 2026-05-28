@@ -1,4 +1,4 @@
-// GhostPool.cs
+// GhostPool.cs — update AddRecording dan SpawnAllGhosts
 using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,55 +9,107 @@ public class GhostPool : MonoBehaviour
 
     [Header("Pool Settings")]
     [SerializeField] private GameObject ghostPrefab;
-    [SerializeField] private int poolSize = 10; // siapkan 10 ghost di awal
+    [SerializeField] private int poolSize    = 10;
+    [SerializeField] private int maxActiveNPC = 5; // maksimal NPC aktif sekaligus
 
-    // Pool — semua ghost yang sudah disiapkan
-    private List<GhostPlayback> _pool = new();
+    private List<GhostPlayback> _pool           = new();
+    private List<GhostPlayback> _activeGhosts   = new();
 
-    // Ghost yang sedang aktif dipakai
-    private List<GhostPlayback> _activeGhosts = new();
-
-    // Semua rekaman dari misi-misi sebelumnya
-    private List<List<GhostFrame>> _allRecordings = new();
-
-    // ----------------------------------------------------------------
+    // Queue untuk lacak urutan rekaman (FIFO — terlama di depan)
+    private Queue<List<GhostFrame>> _recordingQueue = new();
 
     void Awake()
     {
         if (Instance != null) { Destroy(gameObject); return; }
         Instance = this;
-
         InitializePool();
     }
 
     // ----------------------------------------------------------------
-    // POOL MANAGEMENT
+    // PUBLIC API
     // ----------------------------------------------------------------
 
-    // Dipanggil sekali saat game mulai — buat semua ghost sekaligus
-    private void InitializePool()
+    public void AddRecording(List<GhostFrame> frames)
+    {
+        _recordingQueue.Enqueue(new List<GhostFrame>(frames));
+
+        // Kalau sudah melebihi batas, buang yang terlama (FIFO)
+        while (_recordingQueue.Count > maxActiveNPC)
+        {
+            _recordingQueue.Dequeue();
+            Debug.Log("[GhostPool] Rekaman terlama dihapus (NPC cap tercapai)");
+        }
+    }
+
+    public void SpawnAllGhosts()
+    {
+        ReturnAllToPool();
+
+        foreach (var recording in _recordingQueue)
+        {
+            var ghost = GetFromPool();
+            ghost.gameObject.SetActive(true);
+            ghost.Initialize(recording, this);
+            _activeGhosts.Add(ghost);
+        }
+
+        Debug.Log($"[GhostPool] {_activeGhosts.Count} ghost aktif " +
+                  $"dari {_recordingQueue.Count} rekaman");
+    }
+
+    public void StartAllGhosts()
+    {
+        foreach (var ghost in _activeGhosts)
+            ghost.StartPlayback();
+    }
+
+    public void ReturnToPool(GhostPlayback ghost)
+    {
+        ghost.gameObject.SetActive(false);
+        _activeGhosts.Remove(ghost);
+    }
+
+    public void ReturnAllToPool()
+    {
+        foreach (var ghost in _activeGhosts.ToList())
+            ReturnToPool(ghost);
+    }
+
+    public void ClearAllRecordings()
+    {
+        _recordingQueue.Clear();
+        ReturnAllToPool();
+    }
+
+    public List<Vector3> GetAllGhostStartPositions()
+    {
+        return _recordingQueue
+            .Where(r => r.Count > 0)
+            .Select(r => (Vector3)r[0].position)
+            .ToList();
+    }
+
+    // ----------------------------------------------------------------
+    // PRIVATE
+    // ----------------------------------------------------------------
+
+    void InitializePool()
     {
         for (int i = 0; i < poolSize; i++)
         {
-            var go = Instantiate(ghostPrefab, transform); // taruh sebagai child
+            var go = Instantiate(ghostPrefab, transform);
             var pb = go.GetComponent<GhostPlayback>();
-            go.SetActive(false); // sembunyikan dulu
+            go.SetActive(false);
             _pool.Add(pb);
         }
-
-        Debug.Log($"[GhostPool] Pool siap: {poolSize} ghost");
     }
 
-    // Ambil satu ghost dari pool
-    // Kalau pool habis, buat ghost baru (expand otomatis)
-    private GhostPlayback GetFromPool()
+    GhostPlayback GetFromPool()
     {
-        // Cari ghost yang sedang tidak dipakai
         var ghost = _pool.FirstOrDefault(g => !g.gameObject.activeSelf);
 
         if (ghost == null)
         {
-            // Pool habis — expand
             Debug.LogWarning("[GhostPool] Pool habis, menambah ghost baru");
             var go = Instantiate(ghostPrefab, transform);
             ghost  = go.GetComponent<GhostPlayback>();
@@ -65,58 +117,5 @@ public class GhostPool : MonoBehaviour
         }
 
         return ghost;
-    }
-
-    // Kembalikan ghost ke pool (bukan destroy, hanya sembunyikan)
-    public void ReturnToPool(GhostPlayback ghost)
-    {
-        ghost.gameObject.SetActive(false);
-        _activeGhosts.Remove(ghost);
-    }
-
-    // ----------------------------------------------------------------
-    // PUBLIC API — dipanggil GameManager
-    // ----------------------------------------------------------------
-
-    public void AddRecording(List<GhostFrame> frames)
-    {
-        _allRecordings.Add(new List<GhostFrame>(frames));
-    }
-
-    public void SpawnAllGhosts()
-    {
-        ReturnAllToPool(); // kembalikan dulu yang aktif
-
-        foreach (var recording in _allRecordings)
-        {
-            var ghost = GetFromPool();
-            ghost.gameObject.SetActive(true);
-            ghost.Initialize(recording, this); // passing reference pool
-            _activeGhosts.Add(ghost);
-        }
-
-        Debug.Log($"[GhostPool] {_activeGhosts.Count} ghost aktif");
-    }
-
-    public void ReturnAllToPool()
-    {
-        // Pakai salinan list karena ReturnToPool memodifikasi _activeGhosts
-        foreach (var ghost in _activeGhosts.ToList())
-            ReturnToPool(ghost);
-    }
-
-    public void ClearAllRecordings()
-    {
-        _allRecordings.Clear();
-        ReturnAllToPool();
-    }
-
-    // Ambil posisi awal semua rekaman (untuk SpawnPointManager)
-    public List<Vector3> GetAllGhostStartPositions()
-    {
-        return _allRecordings
-            .Where(r => r.Count > 0)
-            .Select(r => (Vector3)r[0].position)
-            .ToList();
     }
 }

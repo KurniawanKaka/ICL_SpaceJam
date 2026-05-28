@@ -442,9 +442,7 @@ Library/PackageCache/
 Temp/bin/Debug/
  Unity.ProBuilder.KdTree.dll
  Unity.ProBuilder.Poly2Tri.dll
- UnityEditor.TestRunner.dll
  UnityEditor.UI.dll
- UnityEngine.TestRunner.dll
  UnityEngine.UI.dll
 
 [analyzerReferences]
